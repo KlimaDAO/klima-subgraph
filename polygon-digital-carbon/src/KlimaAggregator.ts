@@ -8,7 +8,7 @@ import { Address, BigInt, Bytes, dataSource, ethereum, log } from '@graphprotoco
 import { CarbonMetricUtils } from './utils/CarbonMetrics'
 import { PoolTokenFactory } from './utils/pool_token/PoolTokenFactory'
 import { loadOrCreateAccount } from './utils/Account'
-import { loadRetire } from './utils/Retire'
+import { loadLatestRetireInTransaction, loadRetire } from './utils/Retire'
 import { loadOrCreateDailyKlimaRetireSnapshot } from './utils/DailyKlimaRetireSnapshot'
 import { dayTimestamp as dayTimestampString } from '../../lib/utils/Dates'
 import { ZERO_ADDRESS } from '../../lib/utils/Constants'
@@ -27,11 +27,20 @@ function processRetirement(
   retirementMessage: string,
   carbonPool: Address,
   retiredAmount: BigInt,
-  timestamp: BigInt
+  timestamp: BigInt,
+  hash: Bytes
 ): void {
-  let retireId = sender.id.concatI32(sender.totalRetirements - 1)
-
-  let retire = loadRetire(retireId)
+  // The credit-level handlers save the Retire under transaction.from, earlier in the same transaction.
+  // The aggregator can emit a retirement event without any credit being retired (e.g. polygon tx 0x4dde38cc...2ec8,
+  // "retiring" 1 wei of WMATIC). Skip those: there is nothing to update, and the sender's previous Retire is unrelated.
+  let retire = loadLatestRetireInTransaction(sender, hash)
+  if (retire == null) {
+    log.warning('Skipping aggregator retirement with no underlying credit retirement. sender: {} hash: {}', [
+      sender.id.toHexString(),
+      hash.toHexString(),
+    ])
+    return
+  }
 
   // Update the retire entity
   if (carbonPool != ZERO_ADDRESS) retire.pool = carbonPool
@@ -85,7 +94,8 @@ export function handleMossRetired(event: MossRetired): void {
     event.params.retirementMessage,
     event.params.carbonPool,
     event.params.retiredAmount,
-    event.block.timestamp
+    event.block.timestamp,
+    event.transaction.hash
   )
 }
 
@@ -106,7 +116,8 @@ export function handleToucanRetired(event: ToucanRetired): void {
     event.params.retirementMessage,
     event.params.carbonPool,
     event.params.retiredAmount,
-    event.block.timestamp
+    event.block.timestamp,
+    event.transaction.hash
   )
 }
 
@@ -127,7 +138,8 @@ export function handleC3Retired(event: C3Retired): void {
     event.params.retirementMessage,
     event.params.carbonPool,
     event.params.retiredAmount,
-    event.block.timestamp
+    event.block.timestamp,
+    event.transaction.hash
   )
 }
 
@@ -148,7 +160,8 @@ export function handleCarbonRetired(event: CarbonRetired): void {
     event.params.retirementMessage,
     event.params.carbonPool,
     event.params.retiredAmount,
-    event.block.timestamp
+    event.block.timestamp,
+    event.transaction.hash
   )
 }
 
@@ -169,7 +182,8 @@ export function handleCarbonRetiredWithTokenId(event: CarbonRetiredTokenId): voi
     event.params.retirementMessage,
     event.params.carbonPool,
     event.params.retiredAmount,
-    event.block.timestamp
+    event.block.timestamp,
+    event.transaction.hash
   )
 }
 

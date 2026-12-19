@@ -1,5 +1,5 @@
 import { Address, BigInt, Bytes } from '@graphprotocol/graph-ts'
-import { Retire } from '../../generated/schema'
+import { Account, Retire } from '../../generated/schema'
 import { updateProvenanceForRetirement } from './Provenance'
 import { ZERO_BI } from '../../../lib/utils/Decimals'
 import { convertToAmountTonnes } from '../../utils/helpers'
@@ -46,4 +46,17 @@ export function saveRetire(
 
 export function loadRetire(id: Bytes): Retire {
   return Retire.load(id) as Retire
+}
+
+/**
+ * Load the most recent Retire saved for `sender`, but only if it was created in transaction `hash`.
+ * Returns null when the sender has no retirements, or when their latest one belongs to another transaction.
+ */
+export function loadLatestRetireInTransaction(sender: Account, hash: Bytes): Retire | null {
+  if (sender.totalRetirements == 0) return null
+
+  let retire = Retire.load(sender.id.concatI32(sender.totalRetirements - 1))
+  if (retire == null || retire.hash.notEqual(hash)) return null
+
+  return retire
 }

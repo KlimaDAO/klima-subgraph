@@ -77,6 +77,7 @@ function newBurnedCO2TokenEvent(amount: BigInt): burnedCO2Token {
     mockEvent.parameters,
     mockEvent.receipt
   )
+  newBurnedCO2TokenEvent.transaction.hash = randomTxnHash
   newBurnedCO2TokenEvent.parameters = new Array()
 
   let amountParam = new ethereum.EventParam('amount', ethereum.Value.fromUnsignedBigInt(amount))
@@ -99,6 +100,7 @@ function createNewCarbonRetiredEvent(amount: BigInt): CarbonRetired {
     mockEvent.receipt
   )
 
+  newCarbonRetiredEvent.transaction.hash = randomTxnHash
   newCarbonRetiredEvent.parameters = new Array()
 
   let carbonBridgeParam = new ethereum.EventParam('carbonBridge', ethereum.Value.fromI32(1))
@@ -314,5 +316,33 @@ describe('Carbon Retired Tests', () => {
       let klimaRetireId = globalBeneficiaryAddress.concatI32(i).toHexString()
       assert.fieldEquals('KlimaRetire', klimaRetireId, 'index', i.toString())
     }
+  })
+
+  // polygon tx 0x4dde38ccce3359277c4e8edd3e08083fbc41f680480dc5f68b7a498d44502ec8: the aggregator emitted
+  // CarbonRetired for 1 wei of WMATIC, sent by a bundler with no retirements. No credit was retired.
+  test('handleCarbonRetired: no underlying retirement, sender has never retired', () => {
+    let event = createNewCarbonRetiredEvent(BigInt.fromI32(1))
+    event.transaction.from = senderAddress
+    handleCarbonRetired(event)
+
+    assert.entityCount('Retire', 0)
+    assert.entityCount('KlimaRetire', 0)
+    assert.fieldEquals('Account', globalBeneficiaryAddress.toHexString(), 'klimaRetirementsIndex', '0')
+  })
+
+  test('handleCarbonRetired: no underlying retirement, previous retirement is left untouched', () => {
+    let retiredEvent = newRetiredEvent(retiredAmount)
+    saveToucanRetirement(retiredEvent)
+
+    let event = createNewCarbonRetiredEvent(BigInt.fromI32(1))
+    event.transaction.from = senderAddress
+    event.transaction.hash = Bytes.fromHexString('0x4dde38ccce3359277c4e8edd3e08083fbc41f680480dc5f68b7a498d44502ec8')
+    handleCarbonRetired(event)
+
+    let retireId = senderAddress.concatI32(0).toHexString()
+    assert.fieldEquals('Retire', retireId, 'source', 'OTHER')
+    assert.fieldEquals('Retire', retireId, 'beneficiaryAddress', senderAddress.toHexString())
+    assert.fieldEquals('Retire', retireId, 'beneficiaryName', '')
+    assert.entityCount('KlimaRetire', 0)
   })
 })

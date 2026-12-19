@@ -1,5 +1,5 @@
 import { Address, BigInt, Bytes } from '@graphprotocol/graph-ts'
-import { Retire } from '../../generated/schema'
+import { Account, Retire } from '../../generated/schema'
 import { updateProvenanceForRetirement } from './Provenance'
 import { ZERO_BI } from '../../../lib/utils/Decimals'
 import { convertToAmountTonnes } from '../../utils/helpers'
@@ -20,7 +20,6 @@ export function saveRetire(
   bridgeID: string | null = null,
   message: string = ''
 ): void {
-
   let retire = new Retire(id)
   retire.credit = credit
   retire.pool = pool
@@ -46,4 +45,13 @@ export function saveRetire(
 
 export function loadRetire(id: Bytes): Retire {
   return Retire.load(id) as Retire
+}
+
+export function loadLatestRetireInTransaction(sender: Account, hash: Bytes): Retire | null {
+  if (sender.totalRetirements == 0) return null
+
+  let retire = Retire.load(sender.id.concatI32(sender.totalRetirements - 1))
+  if (retire == null || retire.hash.notEqual(hash)) return null
+
+  return retire
 }

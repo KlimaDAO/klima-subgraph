@@ -28,7 +28,7 @@ import { loadOrCreateCarbonProject } from './utils/CarbonProject'
 import { loadRetire, saveRetire } from './utils/Retire'
 import { Bytes, log } from '@graphprotocol/graph-ts'
 import { loadOrCreateC3RetireRequestDetails, loadC3RetireRequestDetails } from './utils/C3'
-import { Token, TokenURISafeguard } from '../generated/schema'
+import { Retire, Token, TokenURISafeguard } from '../generated/schema'
 import { findMintedCertificateIdAfter, saveRetirementCertificate } from './utils/Certificate'
 import { createAsyncRetireRequestId } from '../utils/helpers'
 import { AsyncRetireRequestStatus } from '../utils/enums'
@@ -300,7 +300,14 @@ export function saveCCO2Retirement(event: burnedCO2Token): void {
 export function handleReturnedPoccID(event: returnedPoccID): void {
   log.info('Returned POCC ID event fired {}', [event.transaction.hash.toHexString()])
   let sender = loadOrCreateAccount(event.transaction.from)
-  let retire = loadRetire(sender.id.concatI32(sender.totalRetirements - 1))
+  let retire = Retire.load(sender.id.concatI32(sender.totalRetirements - 1))
+  if (retire == null) {
+    log.warning('No Retire found for returned POCC ID. sender: {} hash: {}', [
+      sender.id.toHexString(),
+      event.transaction.hash.toHexString(),
+    ])
+    return
+  }
   retire.retirementTokenId = event.params.poccID
   retire.save()
 

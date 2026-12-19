@@ -3,6 +3,11 @@ description: Polygon Carbon
 repository: https://github.com/KlimaDAO/klima-subgraph
 schema:
   file: ./schema.graphql
+features:
+  - grafting
+graft:
+  base: QmPzYmhmvUNdKFajbgfDmK5Jm5L6GFEwLQ8S35mkaHJLhY
+  block: 99299000
 dataSources:
   - kind: ethereum/contract
     name: CarbonProjectsAddress
